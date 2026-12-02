@@ -1,0 +1,142 @@
+const $ = (id) => document.getElementById(id);
+const status = $('status');
+const guest = $('guest');
+const member = $('member');
+const cancel = $('cancel');
+const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long' });
+let busy = false;
+
+async function api(path, method = 'GET', body) {
+    const response = await fetch(`/api${path}`, {
+        method, cache: 'no-store',
+        ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+        const error = new Error(data.error);
+        error.status = response.status;
+        throw error;
+    }
+    return data;
+}
+
+function renderNotes(notes) {
+    $('notes').replaceChildren(...notes.map(({ title, body }) => {
+        const card = document.createElement('article');
+        const heading = document.createElement('h3');
+        const paragraph = document.createElement('p');
+        heading.textContent = title;
+        paragraph.textContent = body;
+        card.append(heading, paragraph);
+        return card;
+    }));
+}
+
+function renderKeys(passkeys) {
+    $('keys').replaceChildren(...passkeys.map(({ id, name, created_at }) => {
+        const row = document.createElement('li');
+        const text = document.createElement('div');
+        const date = document.createElement('time');
+        const remove = document.createElement('button');
+        const created = new Date(created_at * 1000);
+        text.textContent = name;
+        date.dateTime = created.toISOString();
+        date.textContent = dateFormat.format(created);
+        text.append(date);
+        remove.type = 'button';
+        remove.className = 'secondary';
+        remove.textContent = '삭제';
+        remove.dataset.last = String(passkeys.length === 1);
+        remove.disabled = passkeys.length === 1;
+        remove.setAttribute('aria-label', `${name} 패스키 삭제`);
+        remove.addEventListener('click', () => {
+            if (!confirm(`${name} 패스키를 이 계정에서 삭제할까요?`)) return;
+            run(async () => {
+                await api(`/passkeys/${encodeURIComponent(id)}`, 'DELETE');
+                await refresh('패스키를 삭제했습니다. 세션이 종료됐다면 남은 패스키로 다시 로그인하세요.');
+            });
+        });
+        row.append(text, remove);
+        return row;
+    }));
+}
+
+async function refresh(message) {
+    const { user } = await api('/session');
+    if (!user) {
+        member.hidden = true;
+        $('notes').replaceChildren();
+        $('keys').replaceChildren();
+        $('account').textContent = '';
+        guest.hidden = false;
+        status.textContent = message ?? '비공개 메모를 보려면 패스키로 로그인하세요.';
+        return;
+    }
+    const [{ notes }, { passkeys }] = await Promise.all([api('/private'), api('/passkeys')]);
+    renderNotes(notes);
+    renderKeys(passkeys);
+    $('account').textContent = user.name;
+    guest.hidden = true;
+    member.hidden = false;
+    status.textContent = message ?? '';
+}
+
+async function run(action) {
+    if (busy) return;
+    busy = true;
+    status.textContent = '처리 중입니다.';
+    document.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+    try {
+        await action();
+    } catch (error) {
+        const cancelled = ['NotAllowedError', 'AbortError', 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY'].includes(error.name)
+            || ['NotAllowedError', 'AbortError'].includes(error.cause?.name);
+        if (error.status === 401 && !member.hidden) await refresh(error.message).catch(() => {});
+        status.textContent = cancelled ? '패스키 요청이 취소되었거나 시간 안에 완료되지 않았습니다.' : error.message;
+    } finally {
+        busy = false;
+        document.querySelectorAll('button').forEach((button) => { button.disabled = button.dataset.last === 'true'; });
+    }
+}
+
+async function ceremony(path, values, registration) {
+    if (!window.isSecureContext || !window.SimpleWebAuthnBrowser?.browserSupportsWebAuthn()) {
+        throw new Error('패스키를 지원하는 브라우저에서 HTTPS 또는 localhost로 열어 주세요.');
+    }
+    const { flow, options } = await api(`${path}/options`, 'POST', values);
+    cancel.hidden = false;
+    cancel.disabled = false;
+    let credential;
+    try {
+        credential = registration
+            ? await SimpleWebAuthnBrowser.startRegistration({ optionsJSON: options })
+            : await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: options });
+    } finally {
+        cancel.hidden = true;
+    }
+    await api(`${path}/verify`, 'POST', { flow, credential, passkeyName: values.passkeyName });
+}
+
+function register(form, path, message) {
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        run(async () => {
+            await ceremony(path, Object.fromEntries(new FormData(form)), true);
+            form.reset();
+            await refresh(message);
+        });
+    });
+}
+
+register($('create'), '/register', '첫 패스키를 등록했습니다.');
+register($('add'), '/passkeys', '패스키를 추가했습니다.');
+cancel.addEventListener('click', () => SimpleWebAuthnBrowser.WebAuthnAbortService.cancelCeremony());
+$('login').addEventListener('click', () => run(async () => {
+    await ceremony('/login', {}, false);
+    await refresh('로그인했습니다.');
+}));
+$('logout').addEventListener('click', () => run(async () => {
+    await api('/logout', 'POST', {});
+    await refresh('로그아웃했습니다.');
+}));
+refresh().catch(() => { status.textContent = '서버에 연결하지 못했습니다. 잠시 후 새로고침해 주세요.'; });

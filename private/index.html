@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>비공개 영역 · 자기소개</title>
+    <link rel="stylesheet" href="/private/style.css">
+    <script defer src="/private/webauthn.js"></script>
+    <script defer src="/private/app.js"></script>
+</head>
+<body>
+    <main>
+        <a href="/">공개 소개로 돌아가기</a>
+        <header>
+            <h1>비공개 영역</h1>
+            <p>패스키로 로그인하면 내 계정의 가상 메모를 볼 수 있습니다.</p>
+        </header>
+        <p id="status" role="status" aria-live="polite">로그인 상태를 확인하는 중입니다.</p>
+        <button id="cancel" type="button" class="secondary" hidden>패스키 요청 취소</button>
+        <section id="guest" hidden aria-labelledby="guest-title">
+            <h2 id="guest-title">패스키 로그인</h2>
+            <button id="login" type="button">패스키로 로그인</button>
+            <details>
+                <summary>처음이라면 새 계정 만들기</summary>
+                <form id="create">
+                    <label>가상 계정 이름 <input name="accountName" value="가상 계정" required maxlength="40"></label>
+                    <label>첫 패스키 이름 <input name="passkeyName" placeholder="예: 내 기기" required maxlength="40"></label>
+                    <button>첫 패스키 등록</button>
+                </form>
+            </details>
+        </section>
+        <div id="member" hidden>
+            <div class="row"><strong id="account"></strong><button id="logout" type="button" class="secondary">로그아웃</button></div>
+            <section aria-labelledby="notes-title">
+                <h2 id="notes-title">내 가상 메모</h2>
+                <div id="notes" class="notes"></div>
+            </section>
+            <section aria-labelledby="keys-title">
+                <h2 id="keys-title">내 패스키</h2>
+                <p>패스키를 모두 잃으면 로그인할 수 없습니다. 별도 복구 기능이 없어 마지막 패스키는 여기서 삭제할 수 없습니다.</p>
+                <ul id="keys"></ul>
+                <form id="add">
+                    <label>추가 패스키 이름 <input name="passkeyName" placeholder="예: 보안 키" required maxlength="40"></label>
+                    <button>패스키 추가</button>
+                </form>
+                <p class="hint">두 번째 패스키는 첫 패스키가 저장되거나 동기화되지 않은 인증기에 등록하세요.</p>
+            </section>
+        </div>
+    </main>
+</body>
+</html>
