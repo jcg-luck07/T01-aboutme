@@ -24,7 +24,7 @@ WebAuthn 응답의 해석과 서명 검증은 라이브러리에 맡기고, 어�
 
 ## ④ 안 열리는 것을 확인한 기록
 
-2026년 12월 2일 Chrome에서 로컬 서버를 대상으로 실행한 결과입니다. 재현 코드는 [`test/passkeys.test.js`](../test/passkeys.test.js)에 있습니다. 검증용 패스키의 저장소는 Chrome DevTools의 **가상 USB 보안 키**입니다. A1·A2·B는 독립된 가상 인증기입니다.
+2026년 12월 2일 Chrome에서 로컬 서버와 공개 HTTPS 서버를 각각 검증했습니다. 두 환경 모두 아래 표와 같은 요청·응답 결과를 받았습니다. 새 브라우저 세션에서 공개 화면은 `200`으로 열렸고, GitHub 소스 URL도 인증 없는 HTTP 요청에서 `200`을 반환했습니다. 재현 코드는 [`test/passkeys.test.js`](../test/passkeys.test.js)에 있습니다. 검증용 패스키의 저장소는 Chrome DevTools의 **가상 USB 보안 키**입니다. A1·A2·B는 독립된 가상 인증기입니다. 실물 인증기는 이 실행에 사용하지 않았습니다.
 
 | 검증 | 성공한 요청과 응답 | 거절된 요청과 응답 |
 |---|---|---|
@@ -50,6 +50,8 @@ WebAuthn 응답의 해석과 서명 검증은 라이브러리에 맡기고, 어�
 | `POST /api/passkeys/options` · A2 등록 | `9fsCwLNCmOvl7ixf4ABS2qL0xZLJgWqqMMP458m1daI` |
 | `POST /api/login/options` · 서명 실패 | `5mFXiv0eD2jE_aDHh-Qwxa_MY_tPpSXxH-p1skp_U88` |
 | `POST /api/login/options` · 서명 성공 | `8va2u2o1KXv4hNN9eGlnT78C_5ZHNLeZGRnMvxQdpHE` |
+
+공개 HTTPS 서버의 등록 챌린지도 A1 `AKJDIsg-CyZlYt5nzNVPe3ONfAztmahqxQ04QodODjY`와 A2 `NBPkE22DQmQnm_pcZoIHWkDul4BmHvNkLdSBrM33Xi8`이 서로 달랐습니다. 로그인에서는 서명 실패 요청 `kc_JMnan9KrdaPemRMXb4-qun6z05ZONrFM96bpWGaE`와 성공 요청 `aYlwQI5lk7tGyGP74ZEDgmOc-jK_1Nr9bgHSUz5QROc`이 서로 달랐습니다.
 
 `POST /api/register/verify`가 실제 받은 A1 등록 요청의 필드입니다. 생략 표시는 값의 마스킹입니다.
 
