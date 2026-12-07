@@ -39,8 +39,8 @@ export async function openDatabase(filename) {
 
 export async function startServer({ port = 3000, origin, filename = '.data/t08.sqlite' } = {}) {
     const { db, sqlite } = await openDatabase(filename);
-    const assets = Object.fromEntries(await Promise.all(Object.entries(assetPaths).map(async ([path, [file]]) =>
-        [path, await readFile(new URL(file, import.meta.url), 'utf8')],
+    const assets = Object.fromEntries(await Promise.all(Object.entries(assetPaths).map(async ([path, [file, , encoding]]) =>
+        [path, await readFile(new URL(file, import.meta.url), encoding ?? 'utf8')],
     )));
     const server = createServer(async (req, res) => {
         try {

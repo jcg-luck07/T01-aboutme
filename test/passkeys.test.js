@@ -53,7 +53,7 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
 
     async function form(page, selector, account, keyName) {
         if (account) {
-            await page.locator('summary').click();
+            await page.locator('#signup summary').click();
             await page.locator('[name=accountName]').fill(account);
         }
         await page.locator(`${selector} [name=passkeyName]`).fill(keyName);
@@ -90,6 +90,13 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
         });
         await page.locator('#login').click();
         await page.getByRole('status').getByText(/이 브라우저에서 기기 PIN/).waitFor();
+        const phoneAccess = page.locator('#phone-access');
+        assert.equal(await phoneAccess.evaluate((element) => element.open), true);
+        const qr = phoneAccess.locator('img');
+        await qr.waitFor({ state: 'visible' });
+        await qr.evaluate((image) => image.decode());
+        assert.equal(await phoneAccess.getByRole('link').getAttribute('href'),
+            'https://t08-aboutme-passkeys.shapedmount64.chatgpt.site/private/');
         await form(page, '#create', '가상 진단 계정', '가상 패스키');
         await page.locator('#create button[value=device]').click();
         await page.getByRole('status').getByText(/이 브라우저에서 기기 PIN/).waitFor();

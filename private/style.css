@@ -13,6 +13,10 @@ article { border: 1px solid #dce5ec; background: #f7f9fb; border-radius: .55rem;
 article p { margin: 0; }
 form { display: flex; gap: .7rem; align-items: end; flex-wrap: wrap; }
 .actions { display: flex; gap: .55rem; flex-wrap: wrap; }
+.phone-qr { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.phone-qr img { display: block; border: 1px solid #dce5ec; }
+.phone-qr div { flex: 1 1 15rem; }
+.phone-qr p { margin-top: 0; }
 label { display: grid; gap: .35rem; flex: 1 1 11rem; }
 input, button { font: inherit; padding: .58rem .8rem; border-radius: .42rem; border: 1px solid #96a9b8; }
 input { width: 100%; background: white; color: inherit; }

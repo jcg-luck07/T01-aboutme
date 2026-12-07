@@ -2,8 +2,8 @@ import { build } from 'esbuild';
 import { cp, mkdir, readFile } from 'node:fs/promises';
 import { assetPaths } from '../lib/site.js';
 
-const assets = Object.fromEntries(await Promise.all(Object.entries(assetPaths).map(async ([route, [file]]) =>
-    [route, await readFile(file, 'utf8')],
+const assets = Object.fromEntries(await Promise.all(Object.entries(assetPaths).map(async ([route, [file, , encoding]]) =>
+    [route, await readFile(file, encoding ?? 'utf8')],
 )));
 await build({
     stdin: { resolveDir: process.cwd(), contents: `

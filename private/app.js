@@ -5,7 +5,7 @@ const member = $('member');
 const cancel = $('cancel');
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long' });
 const rememberedKeys = 't08-device-passkeys';
-const platformUnavailable = '이 브라우저에서 기기 PIN·지문을 사용할 수 없습니다. Windows에서는 설정 → 계정 → 로그인 옵션에서 Windows Hello PIN을 설정한 뒤 일반 Edge나 Chrome에서 다시 열거나, 휴대폰 패스키를 선택하세요.';
+const platformUnavailable = '이 브라우저에서 기기 PIN·지문을 사용할 수 없습니다. Windows에서는 설정 → 계정 → 로그인 옵션에서 Windows Hello PIN을 설정한 뒤 일반 Edge나 Chrome에서 다시 열거나, 휴대폰에서 페이지를 여세요.';
 let busy = false;
 
 function deviceKeys() {
@@ -125,7 +125,10 @@ async function ceremony(path, values, registration) {
     }
     if (values.method === 'device') {
         const available = await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false);
-        if (!available) throw new Error(platformUnavailable);
+        if (!available) {
+            if (!guest.hidden) $('phone-access').open = true;
+            throw new Error(platformUnavailable);
+        }
         if (!registration) {
             const credentialIds = deviceKeys();
             if (!credentialIds.length) {
