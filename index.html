@@ -281,9 +281,12 @@
 
         /* ==================== 하단 공개/비공개 버튼 (수정됨) ==================== */
         .info-section {
-            margin-top: 20px; 
-            text-align: right; /* 오른쪽 정렬 */
-            padding-right: 10px; 
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 20px;
+            padding-right: 10px;
         }
 
         .info-btn {
@@ -295,6 +298,8 @@
             border-radius: 6px;
             cursor: pointer;
             font-family: inherit;
+            line-height: 1.5;
+            text-decoration: none;
             box-shadow: none;          
             transition: background-color 0.2s;
         }
@@ -517,13 +522,9 @@
 
         <!-- 하단 공개/비공개 정보 버튼 -->
         <div class="info-section">
-            <button class="info-btn" onclick="toggleModal(true)" aria-haspopup="dialog">공개/비공개 정보</button>
+            <button id="info-toggle" class="info-btn" type="button" onclick="toggleModal(true)" aria-haspopup="dialog">공개/비공개 정보</button>
+            <a href="./private/" class="info-btn">비공개 영역</a>
         </div>
-        <section class="card" aria-labelledby="private-title" style="min-height: auto; margin-top: 18px">
-            <h3 id="private-title" class="card-title">비공개 영역</h3>
-            <p>가상의 메모는 패스키로 로그인한 계정에서만 볼 수 있습니다.</p>
-            <a href="./private/" style="display: inline-block; margin-top: 10px">비공개 영역 열기</a>
-        </section>
     </main>
 
     <!-- 공개/비공개 정보 모달 -->
@@ -568,7 +569,7 @@
                 document.querySelector('.modal-close-btn').focus();
             } else {
                 modal.classList.remove('active');
-                document.querySelector('.info-btn').focus();
+                document.getElementById('info-toggle').focus();
             }
         }
 

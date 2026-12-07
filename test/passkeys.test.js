@@ -72,8 +72,19 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
 
     const publicPage = await page.goto(origin);
     assert.equal(publicPage.status(), 200);
-    assert.match(await publicPage.text(), /비공개 영역 열기/);
-    const guestPage = await page.getByRole('link', { name: '비공개 영역 열기' }).click().then(() => page.content());
+    const infoButton = page.getByRole('button', { name: '공개/비공개 정보' });
+    const privateLink = page.getByRole('link', { name: '비공개 영역', exact: true });
+    assert.equal(await infoButton.evaluate((button) => button.nextElementSibling?.className), 'info-btn');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const [infoBox, privateBox] = await Promise.all([infoButton.boundingBox(), privateLink.boundingBox()]);
+    assert.equal(infoBox.y, privateBox.y);
+    assert.equal(infoBox.height, privateBox.height);
+    await page.setViewportSize({ width: 1000, height: 850 });
+    await infoButton.click();
+    await page.getByRole('dialog', { name: '공개하는 정보 범위' }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await infoButton.evaluate((button) => button === document.activeElement), true);
+    const guestPage = await privateLink.click().then(() => page.content());
     assert.doesNotMatch(guestPage, /달 기지|구름 관측소|종이 로봇|type="password"/);
     await page.locator('#guest').waitFor();
     assert.equal(await page.locator('#notes article').count(), 0);
