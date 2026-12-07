@@ -37,9 +37,9 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
         return response.json();
     }
 
-    async function useAuthenticator(client) {
+    async function useAuthenticator(client, transport = 'usb') {
         const { authenticatorId } = await client.send('WebAuthn.addVirtualAuthenticator', { options: {
-            protocol: 'ctap2', transport: 'usb', hasResidentKey: true, hasUserVerification: true,
+            protocol: 'ctap2', transport, hasResidentKey: true, hasUserVerification: true,
             isUserVerified: true, automaticPresenceSimulation: true,
         } });
         return authenticatorId;
@@ -66,7 +66,8 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
         const [start, end] = await Promise.all([options, verify]);
         assert.equal(start.status(), 200);
         assert.equal(end.status(), code);
-        return { challenge: (await start.json()).options.challenge, request: end.request().postDataJSON(), response: await end.json() };
+        const { options: settings } = await start.json();
+        return { settings, challenge: settings.challenge, request: end.request().postDataJSON(), response: await end.json() };
     }
 
     const publicPage = await page.goto(origin);
@@ -82,12 +83,12 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
     const ca = await configure(page);
     const cb = await configure(other);
     const key1 = await useAuthenticator(ca);
-    await useAuthenticator(cb);
+    await useAuthenticator(cb, 'internal');
 
     await form(page, '#create', '가상 계정 A', '가상 보안 키 A1');
     const cancelledOptions = page.waitForResponse((response) => pathOf(response.request()) === '/api/register/options');
     await ca.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId: key1, enabled: false });
-    await page.locator('#create button').click();
+    await page.locator('#create button[value=other]').click();
     const cancelled = await (await cancelledOptions).json();
     await page.getByRole('button', { name: '패스키 요청 취소' }).click();
     await page.getByText('패스키 요청이 취소되었거나 시간 안에 완료되지 않았습니다.').waitFor();
@@ -96,24 +97,33 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
     if (local) assert.equal(local.sqlite.prepare('SELECT COUNT(*) AS count FROM passkeys').get().count, 0);
     await ca.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId: key1, enabled: true });
 
-    const first = await perform(page, '/api/register', () => page.locator('#create button').click(), 201);
+    const first = await perform(page, '/api/register', () => page.locator('#create button[value=other]').click(), 201);
+    assert.equal(first.settings.authenticatorSelection.authenticatorAttachment, undefined);
     await page.getByText('첫 패스키를 등록했습니다.').waitFor();
     assert.notEqual(first.challenge, cancelled.options.challenge);
     const evidenceKey = local?.sqlite.prepare('SELECT public_key, name FROM passkeys').get();
     if (evidenceKey) assert.equal(evidenceKey.name, '가상 보안 키 A1');
+    await page.locator('#logout').click();
+    await page.getByText('로그아웃했습니다.').waitFor();
+    const usbLogin = await perform(page, '/api/login', () => page.locator('#login-other').click(), 200);
+    assert.equal(usbLogin.settings.hints, undefined);
+    await page.getByText('로그인했습니다.').waitFor();
     const key1Data = (await ca.send('WebAuthn.getCredentials', { authenticatorId: key1 })).credentials[0];
     await ca.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: key1 });
-    const key2 = await useAuthenticator(ca);
-    await form(page, '#add', null, '가상 보안 키 A2');
-    const second = await perform(page, '/api/passkeys', () => page.locator('#add button').click(), 201);
+    const key2 = await useAuthenticator(ca, 'internal');
+    await form(page, '#add', null, '가상 기기 패스키 A2');
+    const second = await perform(page, '/api/passkeys', () => page.locator('#add button[value=device]').click(), 201);
+    assert.equal(second.settings.authenticatorSelection.authenticatorAttachment, 'platform');
+    assert.deepEqual(second.settings.hints, ['client-device']);
+    assert.equal(second.request.credential.authenticatorAttachment, 'platform');
     await page.getByText('패스키를 추가했습니다.').waitFor();
     assert.notEqual(first.challenge, second.challenge);
     assert.equal(await page.locator('#keys li').count(), 2);
     assert.equal(await page.locator('#keys time').count(), 2);
     await save(page, '02-패스키-두-개');
 
-    await form(other, '#create', '가상 계정 B', '가상 보안 키 B');
-    await perform(other, '/api/register', () => other.locator('#create button').click(), 201);
+    await form(other, '#create', '가상 계정 B', '가상 기기 패스키 B');
+    await perform(other, '/api/register', () => other.locator('#create button[value=device]').click(), 201);
     await other.getByText('첫 패스키를 등록했습니다.').waitFor();
     assert.equal(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
@@ -144,6 +154,7 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
     const failed = await perform(page, '/api/login', () => page.locator('#login').click(), 401);
     await page.getByText(failed.response.error).waitFor();
     const ok = await perform(page, '/api/login', () => page.locator('#login').click(), 200);
+    assert.deepEqual(ok.settings.hints, ['client-device']);
     await page.getByText('로그인했습니다.').waitFor();
     assert.notEqual(failed.challenge, ok.challenge);
     const replay = await call(a, '/api/login/verify', 400, { method: 'POST', data: ok.request });
@@ -169,7 +180,8 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
     await ca.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: key2 });
     const revoked = await useAuthenticator(ca);
     await ca.send('WebAuthn.addCredential', { authenticatorId: revoked, credential: key1Data });
-    const deleted = await perform(page, '/api/login', () => page.locator('#login').click(), 401);
+    const deleted = await perform(page, '/api/login', () => page.locator('#login-other').click(), 401);
+    assert.equal(deleted.settings.hints, undefined);
     await page.getByText(deleted.response.error).waitFor();
     await save(page, '04-삭제한-패스키-거절');
 

@@ -111,6 +111,12 @@ async function ceremony(path, values, registration) {
         credential = registration
             ? await SimpleWebAuthnBrowser.startRegistration({ optionsJSON: options })
             : await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: options });
+    } catch (error) {
+        if (error.code === 'ERROR_AUTHENTICATOR_MISSING_DISCOVERABLE_CREDENTIAL_SUPPORT'
+            || error.code === 'ERROR_AUTHENTICATOR_MISSING_USER_VERIFICATION_SUPPORT') {
+            throw new Error('이 인증기에서 패스키를 사용할 수 없습니다. 기기의 화면 잠금을 설정하거나 다른 기기를 선택해 주세요.');
+        }
+        throw error;
     } finally {
         cancel.hidden = true;
     }
@@ -120,8 +126,9 @@ async function ceremony(path, values, registration) {
 function register(form, path, message) {
     form.addEventListener('submit', (event) => {
         event.preventDefault();
+        const method = event.submitter?.value ?? 'device';
         run(async () => {
-            await ceremony(path, Object.fromEntries(new FormData(form)), true);
+            await ceremony(path, { ...Object.fromEntries(new FormData(form)), method }, true);
             form.reset();
             await refresh(message);
         });
@@ -131,10 +138,12 @@ function register(form, path, message) {
 register($('create'), '/register', '첫 패스키를 등록했습니다.');
 register($('add'), '/passkeys', '패스키를 추가했습니다.');
 cancel.addEventListener('click', () => SimpleWebAuthnBrowser.WebAuthnAbortService.cancelCeremony());
-$('login').addEventListener('click', () => run(async () => {
-    await ceremony('/login', {}, false);
+const login = (method) => run(async () => {
+    await ceremony('/login', { method }, false);
     await refresh('로그인했습니다.');
-}));
+});
+$('login').addEventListener('click', () => login('device'));
+$('login-other').addEventListener('click', () => login('other'));
 $('logout').addEventListener('click', () => run(async () => {
     await api('/logout', 'POST', {});
     await refresh('로그아웃했습니다.');
