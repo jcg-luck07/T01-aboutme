@@ -4,7 +4,26 @@ const guest = $('guest');
 const member = $('member');
 const cancel = $('cancel');
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long' });
+const rememberedKeys = 't08-device-passkeys';
+const platformUnavailable = '이 브라우저에서 기기 PIN·지문을 사용할 수 없습니다. Windows에서는 설정 → 계정 → 로그인 옵션에서 Windows Hello PIN을 설정한 뒤 일반 Edge나 Chrome에서 다시 열거나, 휴대폰 패스키를 선택하세요.';
 let busy = false;
+
+function deviceKeys() {
+    try {
+        const ids = JSON.parse(localStorage.getItem(rememberedKeys) ?? '[]');
+        return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string').slice(0, 8) : [];
+    } catch {
+        return [];
+    }
+}
+
+function storeDeviceKeys(ids) {
+    try {
+        localStorage.setItem(rememberedKeys, JSON.stringify(ids.slice(0, 8)));
+    } catch {
+        // Browsers that disable storage can still use the unrestricted passkey picker.
+    }
+}
 
 async function api(path, method = 'GET', body) {
     const response = await fetch(`/api${path}`, {
@@ -53,6 +72,7 @@ function renderKeys(passkeys) {
             if (!confirm(`${name} 패스키를 이 계정에서 삭제할까요?`)) return;
             run(async () => {
                 await api(`/passkeys/${encodeURIComponent(id)}`, 'DELETE');
+                storeDeviceKeys(deviceKeys().filter((key) => key !== id));
                 await refresh('패스키를 삭제했습니다. 세션이 종료됐다면 남은 패스키로 다시 로그인하세요.');
             });
         });
@@ -103,6 +123,17 @@ async function ceremony(path, values, registration) {
     if (!window.isSecureContext || !window.SimpleWebAuthnBrowser?.browserSupportsWebAuthn()) {
         throw new Error('패스키를 지원하는 브라우저에서 HTTPS 또는 localhost로 열어 주세요.');
     }
+    if (values.method === 'device') {
+        const available = await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false);
+        if (!available) throw new Error(platformUnavailable);
+        if (!registration) {
+            const credentialIds = deviceKeys();
+            if (!credentialIds.length) {
+                throw new Error('이 브라우저에서 등록한 기기 패스키를 찾지 못했습니다. 처음이라면 첫 패스키를 등록하고, 이미 다른 곳에 등록했다면 다른 패스키로 로그인하세요.');
+            }
+            values = { ...values, credentialIds };
+        }
+    }
     const { flow, options } = await api(`${path}/options`, 'POST', values);
     cancel.hidden = false;
     cancel.disabled = false;
@@ -121,6 +152,10 @@ async function ceremony(path, values, registration) {
         cancel.hidden = true;
     }
     await api(`${path}/verify`, 'POST', { flow, credential, passkeyName: values.passkeyName });
+    if ((registration && values.method === 'device')
+        || (credential.authenticatorAttachment === 'platform' && values.method !== 'phone')) {
+        storeDeviceKeys([credential.id, ...deviceKeys().filter((id) => id !== credential.id)]);
+    }
 }
 
 function register(form, path, message) {
@@ -143,6 +178,7 @@ const login = (method) => run(async () => {
     await refresh('로그인했습니다.');
 });
 $('login').addEventListener('click', () => login('device'));
+$('login-phone').addEventListener('click', () => login('phone'));
 $('login-other').addEventListener('click', () => login('other'));
 $('logout').addEventListener('click', () => run(async () => {
     await api('/logout', 'POST', {});

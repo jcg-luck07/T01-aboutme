@@ -79,6 +79,24 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
     assert.equal(await page.locator('#notes article').count(), 0);
     const guest = await call(a, '/api/private', 401);
     await save(page, '01-로그인-전');
+    await t.test('기기 인증기가 없으면 등록·로그인 요청과 USB 창을 띄우지 않는다', async () => {
+        const opened = [];
+        const record = (request) => opened.push(pathOf(request));
+        page.on('request', record);
+        await page.evaluate(() => {
+            PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = async () => false;
+            navigator.credentials.create = () => { throw new Error('예상하지 못한 등록 창'); };
+            navigator.credentials.get = () => { throw new Error('예상하지 못한 로그인 창'); };
+        });
+        await page.locator('#login').click();
+        await page.getByRole('status').getByText(/이 브라우저에서 기기 PIN/).waitFor();
+        await form(page, '#create', '가상 진단 계정', '가상 패스키');
+        await page.locator('#create button[value=device]').click();
+        await page.getByRole('status').getByText(/이 브라우저에서 기기 PIN/).waitFor();
+        assert.equal(opened.some((path) => path.startsWith('/api/')), false);
+        page.off('request', record);
+        await page.reload();
+    });
     await other.goto(`${origin}/private/`);
     const ca = await configure(page);
     const cb = await configure(other);
@@ -116,6 +134,12 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
     assert.equal(second.settings.authenticatorSelection.authenticatorAttachment, 'platform');
     assert.deepEqual(second.settings.hints, ['client-device']);
     assert.equal(second.request.credential.authenticatorAttachment, 'platform');
+    const phoneRegistration = await call(b, '/api/register/options', 200, {
+        method: 'POST', data: { method: 'phone', accountName: '가상 휴대폰 계정' },
+    });
+    assert.deepEqual(phoneRegistration.options.hints, ['hybrid']);
+    const phoneLogin = await call(b, '/api/login/options', 200, { method: 'POST', data: { method: 'phone' } });
+    assert.deepEqual(phoneLogin.options.hints, ['hybrid']);
     await page.getByText('패스키를 추가했습니다.').waitFor();
     assert.notEqual(first.challenge, second.challenge);
     assert.equal(await page.locator('#keys li').count(), 2);
@@ -155,6 +179,7 @@ test('패스키 등록·로그인·취소·재사용·삭제와 계정별 메모
     await page.getByText(failed.response.error).waitFor();
     const ok = await perform(page, '/api/login', () => page.locator('#login').click(), 200);
     assert.deepEqual(ok.settings.hints, ['client-device']);
+    assert.deepEqual(ok.settings.allowCredentials, [{ id: second.request.credential.id, type: 'public-key', transports: ['internal'] }]);
     await page.getByText('로그인했습니다.').waitFor();
     assert.notEqual(failed.challenge, ok.challenge);
     const replay = await call(a, '/api/login/verify', 400, { method: 'POST', data: ok.request });

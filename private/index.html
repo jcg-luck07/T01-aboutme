@@ -22,15 +22,17 @@
             <p>이 기기에 등록한 패스키를 PIN, 지문 또는 얼굴 인식으로 사용하세요.</p>
             <div class="actions">
                 <button id="login" type="button">이 기기의 패스키로 로그인</button>
-                <button id="login-other" class="secondary" type="button">휴대폰이나 USB 보안 키로 로그인</button>
+                <button id="login-phone" class="secondary" type="button">휴대폰으로 로그인</button>
+                <button id="login-other" class="secondary" type="button">다른 패스키로 로그인</button>
             </div>
             <details>
                 <summary>처음이라면 새 계정 만들기</summary>
                 <form id="create">
                     <label>가상 계정 이름 <input name="accountName" value="가상 계정" required maxlength="40"></label>
-                    <label>첫 패스키 이름 <input name="passkeyName" placeholder="예: 내 기기" required maxlength="40"></label>
+                    <label>첫 패스키 별명 <input name="passkeyName" placeholder="예: 내 노트북" required maxlength="40"></label>
                     <div class="actions">
                         <button value="device">이 기기에 첫 패스키 등록</button>
+                        <button value="phone" class="secondary">휴대폰에 등록</button>
                         <button value="other" class="secondary">다른 기기에 등록</button>
                     </div>
                 </form>
@@ -47,9 +49,10 @@
                 <p>패스키를 모두 잃으면 로그인할 수 없습니다. 별도 복구 기능이 없어 마지막 패스키는 여기서 삭제할 수 없습니다.</p>
                 <ul id="keys"></ul>
                 <form id="add">
-                    <label>추가 패스키 이름 <input name="passkeyName" placeholder="예: 내 노트북" required maxlength="40"></label>
+                    <label>추가 패스키 별명 <input name="passkeyName" placeholder="예: 내 노트북" required maxlength="40"></label>
                     <div class="actions">
                         <button value="device">이 기기에 패스키 추가</button>
+                        <button value="phone" class="secondary">휴대폰에 추가</button>
                         <button value="other" class="secondary">다른 기기에 추가</button>
                     </div>
                 </form>
